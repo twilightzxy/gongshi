@@ -399,6 +399,38 @@ function setStatus(message) {
   setText('[data-status]', message);
 }
 
+function captureFocusedEntryField(root = globalThis.document) {
+  const activeElement = root?.activeElement;
+
+  if (!activeElement?.closest) {
+    return null;
+  }
+
+  const row = activeElement.closest('[data-date]');
+  const field = activeElement.dataset?.field;
+
+  if (!row || !field) {
+    return null;
+  }
+
+  return {
+    dateKey: row.dataset.date,
+    field,
+  };
+}
+
+function restoreFocusedEntryField(root = globalThis.document, focusState = null) {
+  if (!focusState?.dateKey || !focusState.field || !root?.querySelector) {
+    return;
+  }
+
+  const field = root.querySelector(
+    `[data-date="${focusState.dateKey}"] [data-field="${focusState.field}"]`,
+  );
+
+  field?.focus?.();
+}
+
 function syncWeekSummary(view, root = globalThis.document) {
   if (!root?.querySelector) {
     return;
@@ -453,12 +485,55 @@ function persistAndRender(message = '', { fullRender = false, changedDateKey = n
   canPersist = saveResult.ok;
 
   if (fullRender) {
+    const focusedField = captureFocusedEntryField();
     render();
+    restoreFocusedEntryField(globalThis.document, focusedField);
   } else {
     syncWeekView(buildWeekView(selectedDate, entries), { changedDateKey, changedField });
   }
 
   setStatus(saveResult.ok ? message : saveResult.error);
+}
+
+function exportBackup() {
+  const payload = createBackupPayload(entries);
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `work-hours-backup-${toDateKey(new Date())}.json`;
+  document.body.append(anchor);
+
+  try {
+    anchor.click();
+  } finally {
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  setStatus('备份已导出。');
+}
+
+async function importBackup(file) {
+  if (!file) {
+    return;
+  }
+
+  try {
+    const text = await file.text();
+    const payload = JSON.parse(text);
+    const parsed = parseBackupPayload(payload);
+
+    if (!parsed.ok) {
+      setStatus(parsed.error);
+      return;
+    }
+
+    entries = mergeEntries(entries, parsed.entries);
+    persistAndRender('备份已导入。', { fullRender: true });
+  } catch {
+    setStatus('无法读取备份文件。');
+  }
 }
 
 function updateEntry(dateKey, field, value, syncOptions = {}) {
@@ -538,6 +613,16 @@ function bindEvents() {
     if (actionButton.dataset.action === 'clear-week') {
       clearCurrentWeek();
     }
+
+    if (actionButton.dataset.action === 'export-backup') {
+      exportBackup();
+    }
+  });
+
+  document.querySelector('[data-import-file]')?.addEventListener('change', (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    void importBackup(file);
   });
 }
 

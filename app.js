@@ -525,7 +525,7 @@ async function importBackup(file) {
     const parsed = parseBackupPayload(payload);
 
     if (!parsed.ok) {
-      setStatus(parsed.error);
+      setStatus('备份文件格式不正确。');
       return;
     }
 

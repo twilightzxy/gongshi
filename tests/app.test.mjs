@@ -8,11 +8,28 @@ import {
   formatMinutes,
   getWeekDays,
   mergeEntries,
+  loadEntries,
   parseBackupPayload,
+  saveEntries,
   subtractOverlap,
   timeToMinutes,
   toDateKey,
 } from '../app.js';
+
+function createMemoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem(key) {
+      return data.has(key) ? data.get(key) : null;
+    },
+    setItem(key, value) {
+      data.set(key, String(value));
+    },
+    removeItem(key) {
+      data.delete(key);
+    },
+  };
+}
 
 test('timeToMinutes parses HH:MM values', () => {
   assert.equal(timeToMinutes('08:03'), 483);
@@ -206,6 +223,32 @@ test('mergeEntries overwrites same date and preserves other dates', () => {
       '2026-06-23': { arrival: '08:00', departure: '' },
     },
   );
+});
+
+test('loadEntries returns stored entries', () => {
+  const storage = createMemoryStorage({
+    workHoursEntries: JSON.stringify({
+      '2026-06-22': { arrival: '08:00', departure: '18:30' },
+    }),
+  });
+
+  assert.deepEqual(loadEntries(storage), {
+    '2026-06-22': { arrival: '08:00', departure: '18:30' },
+  });
+});
+
+test('loadEntries returns empty object for corrupt storage', () => {
+  const storage = createMemoryStorage({ workHoursEntries: '{bad' });
+  assert.deepEqual(loadEntries(storage), {});
+});
+
+test('saveEntries writes JSON and reports success', () => {
+  const storage = createMemoryStorage();
+
+  assert.deepEqual(saveEntries({ '2026-06-22': { arrival: '08:00', departure: '' } }, storage), { ok: true });
+  assert.deepEqual(JSON.parse(storage.getItem('workHoursEntries')), {
+    '2026-06-22': { arrival: '08:00', departure: '' },
+  });
 });
 
 test('buildWeekView prepares the rendered week summary and row labels', () => {

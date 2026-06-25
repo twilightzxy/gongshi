@@ -198,6 +198,57 @@ export function mergeEntries(currentEntries, importedEntries) {
   };
 }
 
+const STORAGE_KEY = 'workHoursEntries';
+
+function resolveStorage(storage) {
+  if (storage) {
+    return storage;
+  }
+
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+export function loadEntries(storage = undefined) {
+  try {
+    const resolvedStorage = resolveStorage(storage);
+    const raw = resolvedStorage?.getItem(STORAGE_KEY);
+
+    if (!raw) {
+      return {};
+    }
+
+    const parsed = JSON.parse(raw);
+    const result = parseBackupPayload({
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      entries: parsed,
+    });
+
+    return result.ok ? result.entries : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveEntries(nextEntries, storage = undefined) {
+  try {
+    const resolvedStorage = resolveStorage(storage);
+
+    if (!resolvedStorage) {
+      return { ok: false, error: '当前浏览器不支持本地保存，本次打开期间仍可计算。' };
+    }
+
+    resolvedStorage.setItem(STORAGE_KEY, JSON.stringify(nextEntries));
+    return { ok: true };
+  } catch {
+    return { ok: false, error: '无法保存到浏览器本地存储。' };
+  }
+}
+
 function getResultLabel(status) {
   if (status === 'incomplete') {
     return '未完成';
@@ -252,6 +303,7 @@ export function buildWeekView(selectedDate, weekEntries = {}) {
 
 let selectedDate = new Date();
 let entries = {};
+let canPersist = true;
 
 function getEntry(key) {
   return entries[key] || { arrival: '', departure: '' };
@@ -341,6 +393,95 @@ function setText(selector, text) {
   }
 }
 
+function setStatus(message) {
+  setText('[data-status]', message);
+}
+
+function persistAndRender(message = '') {
+  const saveResult = saveEntries(entries);
+  canPersist = saveResult.ok;
+  render();
+  setStatus(saveResult.ok ? message : saveResult.error);
+}
+
+function updateEntry(dateKey, field, value) {
+  entries = {
+    ...entries,
+    [dateKey]: {
+      ...getEntry(dateKey),
+      [field]: value,
+    },
+  };
+  persistAndRender();
+}
+
+function currentTimeValue() {
+  const now = new Date();
+  return minutesToTime(now.getHours() * 60 + now.getMinutes());
+}
+
+function clearCurrentWeek() {
+  const nextEntries = { ...entries };
+  for (const day of getWeekDays(selectedDate)) {
+    delete nextEntries[day.key];
+  }
+  entries = nextEntries;
+  persistAndRender('已清空本周。');
+}
+
+function bindEvents() {
+  document.addEventListener('input', (event) => {
+    const input = event.target.closest('[data-field]');
+    if (!input) {
+      return;
+    }
+
+    const row = input.closest('[data-date]');
+    if (!row) {
+      return;
+    }
+
+    updateEntry(row.dataset.date, input.dataset.field, input.value);
+  });
+
+  document.addEventListener('click', (event) => {
+    const punchButton = event.target.closest('[data-punch]');
+    if (punchButton) {
+      const row = punchButton.closest('[data-date]');
+      if (!row) {
+        return;
+      }
+
+      updateEntry(row.dataset.date, punchButton.dataset.punch, currentTimeValue());
+      return;
+    }
+
+    const actionButton = event.target.closest('[data-action]');
+    if (!actionButton) {
+      return;
+    }
+
+    if (actionButton.dataset.action === 'previous-week') {
+      selectedDate.setDate(selectedDate.getDate() - 7);
+      render();
+    }
+
+    if (actionButton.dataset.action === 'current-week') {
+      selectedDate = new Date();
+      render();
+    }
+
+    if (actionButton.dataset.action === 'next-week') {
+      selectedDate.setDate(selectedDate.getDate() + 7);
+      render();
+    }
+
+    if (actionButton.dataset.action === 'clear-week') {
+      clearCurrentWeek();
+    }
+  });
+}
+
 function render() {
   const view = buildWeekView(selectedDate, entries);
 
@@ -360,7 +501,15 @@ function render() {
 }
 
 function initApp() {
+  entries = loadEntries();
+  const saveResult = saveEntries(entries);
+  canPersist = saveResult.ok;
+  bindEvents();
   render();
+
+  if (!canPersist) {
+    setStatus('当前浏览器不支持本地保存，本次打开期间仍可计算。');
+  }
 }
 
 if (typeof document !== 'undefined') {

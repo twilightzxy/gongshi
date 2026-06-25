@@ -33,7 +33,7 @@
 2. 打开仓库的 Settings。
 3. 进入 Pages。
 4. Source 选择 `Deploy from a branch`。
-5. Branch 选择仓库使用的主分支，目录选择 `/root`。
+5. Branch 选择仓库使用的主分支，目录选择 `/ (root)`。
 6. 保存后等待 GitHub 生成访问地址。
 
 ## 测试

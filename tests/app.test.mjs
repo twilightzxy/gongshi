@@ -128,6 +128,20 @@ test('partial dinner/rest interval is deducted', () => {
   });
 });
 
+test('partial lunch overlap only deducts the overlapping portion', () => {
+  assert.deepEqual(calculateWorkedMinutes('12:30', '14:00'), {
+    status: 'complete',
+    minutes: 30,
+  });
+});
+
+test('departure before dinner/rest only deducts lunch', () => {
+  assert.deepEqual(calculateWorkedMinutes('08:00', '17:20'), {
+    status: 'complete',
+    minutes: 470,
+  });
+});
+
 test('times before lunch do not deduct lunch', () => {
   assert.deepEqual(calculateWorkedMinutes('08:00', '11:30'), {
     status: 'complete',
@@ -309,18 +323,18 @@ test('saveEntries writes JSON and reports success', () => {
 test('syncWeekView updates the changed row without replacing its inputs', () => {
   const fixture = createWeekSyncFixture();
   const view = {
-    rangeText: '2026-06-22 鑷?2026-06-26',
+    rangeText: '2026-06-22 至 2026-06-26',
     totalText: '8:00',
     targetText: '40:00',
     progressText: '8:00 / 40:00',
-    remainingLabel: '杩樺樊',
+    remainingLabel: '还差',
     remainingText: '32:00',
     rows: [
       {
         key: '2026-06-22',
         arrival: '08:00',
         departure: '18:30',
-        statusLabel: '鏈夋晥宸ユ椂',
+        statusLabel: '有效工时',
         resultText: '8:00',
         result: { status: 'complete', minutes: 480 },
       },
@@ -333,7 +347,7 @@ test('syncWeekView updates the changed row without replacing its inputs', () => 
   });
 
   assert.equal(fixture.row.classList.contains('entry-invalid'), false);
-  assert.equal(fixture.statusLabel.textContent, '鏈夋晥宸ユ椂');
+  assert.equal(fixture.statusLabel.textContent, '有效工时');
   assert.equal(fixture.statusValue.textContent, '8:00');
   assert.equal(fixture.root.querySelector('[data-week-total]').textContent, '8:00');
   assert.equal(fixture.arrivalInput.value, '08:00');
@@ -343,18 +357,18 @@ test('syncWeekView updates the changed row without replacing its inputs', () => 
 test('syncWeekView updates a punched field in place', () => {
   const fixture = createWeekSyncFixture();
   const view = {
-    rangeText: '2026-06-22 鑷?2026-06-26',
+    rangeText: '2026-06-22 至 2026-06-26',
     totalText: '8:00',
     targetText: '40:00',
     progressText: '8:00 / 40:00',
-    remainingLabel: '杩樺樊',
+    remainingLabel: '还差',
     remainingText: '32:00',
     rows: [
       {
         key: '2026-06-22',
         arrival: '09:15',
         departure: '18:30',
-        statusLabel: '鏈夋晥宸ユ椂',
+        statusLabel: '有效工时',
         resultText: '7:15',
         result: { status: 'complete', minutes: 435 },
       },

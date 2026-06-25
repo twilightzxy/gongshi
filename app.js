@@ -104,6 +104,28 @@ function normalizeEntry(entry) {
   };
 }
 
+function isValidDateKey(key) {
+  if (!DATE_KEY_PATTERN.test(key)) {
+    return false;
+  }
+
+  const [yearText, monthText, dayText] = key.split('-');
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  const candidate = new Date(Date.UTC(year, month - 1, day));
+
+  return (
+    candidate.getUTCFullYear() === year &&
+    candidate.getUTCMonth() === month - 1 &&
+    candidate.getUTCDate() === day
+  );
+}
+
+function isValidExportedAt(exportedAt) {
+  return typeof exportedAt === 'string' && !Number.isNaN(Date.parse(exportedAt));
+}
+
 export function createBackupPayload(entries) {
   const normalizedEntries = {};
 
@@ -127,6 +149,10 @@ export function parseBackupPayload(payload) {
     return { ok: false, error: 'Backup schema version is not supported.' };
   }
 
+  if (!isValidExportedAt(payload.exportedAt)) {
+    return { ok: false, error: 'Backup exportedAt is missing or invalid.' };
+  }
+
   if (!payload.entries || typeof payload.entries !== 'object' || Array.isArray(payload.entries)) {
     return { ok: false, error: 'Backup entries are missing or invalid.' };
   }
@@ -134,7 +160,7 @@ export function parseBackupPayload(payload) {
   const parsed = {};
 
   for (const [key, entry] of Object.entries(payload.entries)) {
-    if (!DATE_KEY_PATTERN.test(key)) {
+    if (!isValidDateKey(key)) {
       return { ok: false, error: 'Backup contains an invalid date key.' };
     }
 
@@ -142,7 +168,17 @@ export function parseBackupPayload(payload) {
       return { ok: false, error: 'Backup contains an invalid entry.' };
     }
 
-    const normalized = normalizeEntry(entry);
+    if (
+      (Object.prototype.hasOwnProperty.call(entry, 'arrival') && typeof entry.arrival !== 'string') ||
+      (Object.prototype.hasOwnProperty.call(entry, 'departure') && typeof entry.departure !== 'string')
+    ) {
+      return { ok: false, error: 'Backup contains an invalid entry.' };
+    }
+
+    const normalized = {
+      arrival: typeof entry.arrival === 'string' ? entry.arrival : '',
+      departure: typeof entry.departure === 'string' ? entry.departure : '',
+    };
 
     if (
       (normalized.arrival && timeToMinutes(normalized.arrival) === null) ||

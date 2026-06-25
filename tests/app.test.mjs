@@ -123,9 +123,70 @@ test('parseBackupPayload accepts valid backups', () => {
 test('parseBackupPayload rejects invalid backups without partial entries', () => {
   assert.deepEqual(parseBackupPayload({
     schemaVersion: 1,
+    exportedAt: '2026-06-25T00:00:00.000Z',
     entries: {
       '2026-06-22': { arrival: '08:00', departure: '18:30' },
       'bad-date': { arrival: '08:00', departure: '18:30' },
+    },
+  }), {
+    ok: false,
+    error: 'Backup contains an invalid date key.',
+  });
+});
+
+test('parseBackupPayload rejects backups with non-string entry values', () => {
+  assert.deepEqual(parseBackupPayload({
+    schemaVersion: 1,
+    exportedAt: '2026-06-25T00:00:00.000Z',
+    entries: {
+      '2026-06-22': { arrival: 800, departure: '18:30' },
+    },
+  }), {
+    ok: false,
+    error: 'Backup contains an invalid entry.',
+  });
+});
+
+test('parseBackupPayload rejects backups with missing or invalid exportedAt', () => {
+  assert.deepEqual(parseBackupPayload({
+    schemaVersion: 1,
+    entries: {
+      '2026-06-22': { arrival: '08:00', departure: '18:30' },
+    },
+  }), {
+    ok: false,
+    error: 'Backup exportedAt is missing or invalid.',
+  });
+
+  assert.deepEqual(parseBackupPayload({
+    schemaVersion: 1,
+    exportedAt: 123,
+    entries: {
+      '2026-06-22': { arrival: '08:00', departure: '18:30' },
+    },
+  }), {
+    ok: false,
+    error: 'Backup exportedAt is missing or invalid.',
+  });
+
+  assert.deepEqual(parseBackupPayload({
+    schemaVersion: 1,
+    exportedAt: 'not-a-date',
+    entries: {
+      '2026-06-22': { arrival: '08:00', departure: '18:30' },
+    },
+  }), {
+    ok: false,
+    error: 'Backup exportedAt is missing or invalid.',
+  });
+});
+
+test('parseBackupPayload rejects semantically invalid date keys', () => {
+  assert.deepEqual(parseBackupPayload({
+    schemaVersion: 1,
+    exportedAt: '2026-06-25T00:00:00.000Z',
+    entries: {
+      '2026-13-99': { arrival: '08:00', departure: '18:30' },
     },
   }), {
     ok: false,

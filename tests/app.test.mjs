@@ -3,9 +3,14 @@ import assert from 'node:assert/strict';
 
 import {
   calculateWorkedMinutes,
+  createBackupPayload,
   formatMinutes,
+  getWeekDays,
+  mergeEntries,
+  parseBackupPayload,
   subtractOverlap,
   timeToMinutes,
+  toDateKey,
 } from '../app.js';
 
 test('timeToMinutes parses HH:MM values', () => {
@@ -73,4 +78,70 @@ test('departure earlier than arrival is invalid', () => {
     status: 'invalid',
     minutes: 0,
   });
+});
+
+test('toDateKey formats local dates as YYYY-MM-DD', () => {
+  assert.equal(toDateKey(new Date(2026, 5, 22)), '2026-06-22');
+});
+
+test('getWeekDays returns Monday through Friday for selected week', () => {
+  assert.deepEqual(
+    getWeekDays(new Date(2026, 5, 25)).map((day) => day.key),
+    ['2026-06-22', '2026-06-23', '2026-06-24', '2026-06-25', '2026-06-26'],
+  );
+});
+
+test('createBackupPayload includes schema version and normalized entries', () => {
+  const backup = createBackupPayload({
+    '2026-06-22': { arrival: '08:03', departure: '18:45' },
+    '2026-06-23': { arrival: '', departure: '18:45' },
+  });
+
+  assert.equal(backup.schemaVersion, 1);
+  assert.equal(typeof backup.exportedAt, 'string');
+  assert.deepEqual(backup.entries, {
+    '2026-06-22': { arrival: '08:03', departure: '18:45' },
+    '2026-06-23': { arrival: '', departure: '18:45' },
+  });
+});
+
+test('parseBackupPayload accepts valid backups', () => {
+  assert.deepEqual(parseBackupPayload({
+    schemaVersion: 1,
+    exportedAt: '2026-06-25T00:00:00.000Z',
+    entries: {
+      '2026-06-22': { arrival: '08:00', departure: '18:30' },
+    },
+  }), {
+    ok: true,
+    entries: {
+      '2026-06-22': { arrival: '08:00', departure: '18:30' },
+    },
+  });
+});
+
+test('parseBackupPayload rejects invalid backups without partial entries', () => {
+  assert.deepEqual(parseBackupPayload({
+    schemaVersion: 1,
+    entries: {
+      '2026-06-22': { arrival: '08:00', departure: '18:30' },
+      'bad-date': { arrival: '08:00', departure: '18:30' },
+    },
+  }), {
+    ok: false,
+    error: 'Backup contains an invalid date key.',
+  });
+});
+
+test('mergeEntries overwrites same date and preserves other dates', () => {
+  assert.deepEqual(
+    mergeEntries(
+      { '2026-06-22': { arrival: '08:00', departure: '18:00' } },
+      { '2026-06-22': { arrival: '08:10', departure: '18:30' }, '2026-06-23': { arrival: '08:00', departure: '' } },
+    ),
+    {
+      '2026-06-22': { arrival: '08:10', departure: '18:30' },
+      '2026-06-23': { arrival: '08:00', departure: '' },
+    },
+  );
 });

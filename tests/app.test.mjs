@@ -11,6 +11,7 @@ import {
   loadEntries,
   parseBackupPayload,
   saveEntries,
+  syncWeekView,
   subtractOverlap,
   timeToMinutes,
   toDateKey,
@@ -28,6 +29,60 @@ function createMemoryStorage(initial = {}) {
     removeItem(key) {
       data.delete(key);
     },
+  };
+}
+
+function createWeekSyncFixture() {
+  const nodes = new Map();
+
+  const arrivalInput = { value: '08:00' };
+  const departureInput = { value: '18:30' };
+  const statusLabel = { textContent: '' };
+  const statusValue = { textContent: '' };
+
+  const row = {
+    classList: {
+      classes: new Set(),
+      toggle(name, force) {
+        if (force) {
+          this.classes.add(name);
+        } else {
+          this.classes.delete(name);
+        }
+      },
+      contains(name) {
+        return this.classes.has(name);
+      },
+    },
+    querySelector(selector) {
+      return {
+        '[data-field="arrival"]': arrivalInput,
+        '[data-field="departure"]': departureInput,
+        '[data-status-label]': statusLabel,
+        '[data-status-value]': statusValue,
+      }[selector] ?? null;
+    },
+  };
+
+  nodes.set('[data-week-range]', { textContent: '' });
+  nodes.set('[data-week-total]', { textContent: '' });
+  nodes.set('[data-week-target]', { textContent: '' });
+  nodes.set('[data-week-progress]', { textContent: '' });
+  nodes.set('[data-week-delta-label]', { textContent: '' });
+  nodes.set('[data-week-delta]', { textContent: '' });
+  nodes.set('[data-date="2026-06-22"]', row);
+
+  return {
+    root: {
+      querySelector(selector) {
+        return nodes.get(selector) ?? null;
+      },
+    },
+    row,
+    arrivalInput,
+    departureInput,
+    statusLabel,
+    statusValue,
   };
 }
 
@@ -249,6 +304,72 @@ test('saveEntries writes JSON and reports success', () => {
   assert.deepEqual(JSON.parse(storage.getItem('workHoursEntries')), {
     '2026-06-22': { arrival: '08:00', departure: '' },
   });
+});
+
+test('syncWeekView updates the changed row without replacing its inputs', () => {
+  const fixture = createWeekSyncFixture();
+  const view = {
+    rangeText: '2026-06-22 鑷?2026-06-26',
+    totalText: '8:00',
+    targetText: '40:00',
+    progressText: '8:00 / 40:00',
+    remainingLabel: '杩樺樊',
+    remainingText: '32:00',
+    rows: [
+      {
+        key: '2026-06-22',
+        arrival: '08:00',
+        departure: '18:30',
+        statusLabel: '鏈夋晥宸ユ椂',
+        resultText: '8:00',
+        result: { status: 'complete', minutes: 480 },
+      },
+    ],
+  };
+
+  syncWeekView(view, {
+    root: fixture.root,
+    changedDateKey: '2026-06-22',
+  });
+
+  assert.equal(fixture.row.classList.contains('entry-invalid'), false);
+  assert.equal(fixture.statusLabel.textContent, '鏈夋晥宸ユ椂');
+  assert.equal(fixture.statusValue.textContent, '8:00');
+  assert.equal(fixture.root.querySelector('[data-week-total]').textContent, '8:00');
+  assert.equal(fixture.arrivalInput.value, '08:00');
+  assert.equal(fixture.departureInput.value, '18:30');
+});
+
+test('syncWeekView updates a punched field in place', () => {
+  const fixture = createWeekSyncFixture();
+  const view = {
+    rangeText: '2026-06-22 鑷?2026-06-26',
+    totalText: '8:00',
+    targetText: '40:00',
+    progressText: '8:00 / 40:00',
+    remainingLabel: '杩樺樊',
+    remainingText: '32:00',
+    rows: [
+      {
+        key: '2026-06-22',
+        arrival: '09:15',
+        departure: '18:30',
+        statusLabel: '鏈夋晥宸ユ椂',
+        resultText: '7:15',
+        result: { status: 'complete', minutes: 435 },
+      },
+    ],
+  };
+
+  syncWeekView(view, {
+    root: fixture.root,
+    changedDateKey: '2026-06-22',
+    changedField: 'arrival',
+  });
+
+  assert.equal(fixture.arrivalInput.value, '09:15');
+  assert.equal(fixture.departureInput.value, '18:30');
+  assert.equal(fixture.statusValue.textContent, '7:15');
 });
 
 test('buildWeekView prepares the rendered week summary and row labels', () => {

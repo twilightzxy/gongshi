@@ -352,9 +352,11 @@ function createEntryRow(row) {
   statusWrap.className = 'entry-status';
 
   const statusLabel = document.createElement('span');
+  statusLabel.dataset.statusLabel = 'true';
   statusLabel.textContent = row.statusLabel;
 
   const statusValue = document.createElement('strong');
+  statusValue.dataset.statusValue = 'true';
   statusValue.textContent = row.resultText;
 
   statusWrap.append(statusLabel, statusValue);
@@ -386,8 +388,8 @@ function createEntryRow(row) {
   return article;
 }
 
-function setText(selector, text) {
-  const element = document.querySelector(selector);
+function setText(selector, text, root = globalThis.document) {
+  const element = root?.querySelector?.(selector);
   if (element) {
     element.textContent = text;
   }
@@ -397,14 +399,69 @@ function setStatus(message) {
   setText('[data-status]', message);
 }
 
-function persistAndRender(message = '') {
+function syncWeekSummary(view, root = globalThis.document) {
+  if (!root?.querySelector) {
+    return;
+  }
+
+  setText('[data-week-range]', view.rangeText, root);
+  setText('[data-week-total]', view.totalText, root);
+  setText('[data-week-target]', view.targetText, root);
+  setText('[data-week-progress]', view.progressText, root);
+  setText('[data-week-delta-label]', view.remainingLabel, root);
+  setText('[data-week-delta]', view.remainingText, root);
+}
+
+function updateRowInPlace(rowElement, rowView, changedField = null) {
+  rowElement.classList.toggle('entry-invalid', rowView.result.status === 'invalid');
+
+  const statusLabel = rowElement.querySelector('[data-status-label]');
+  if (statusLabel) {
+    statusLabel.textContent = rowView.statusLabel;
+  }
+
+  const statusValue = rowElement.querySelector('[data-status-value]');
+  if (statusValue) {
+    statusValue.textContent = rowView.resultText;
+  }
+
+  if (changedField) {
+    const fieldInput = rowElement.querySelector(`[data-field="${changedField}"]`);
+    if (fieldInput) {
+      fieldInput.value = rowView[changedField];
+    }
+  }
+}
+
+export function syncWeekView(view, { root = globalThis.document, changedDateKey = null, changedField = null } = {}) {
+  syncWeekSummary(view, root);
+
+  if (!changedDateKey || !root?.querySelector) {
+    return;
+  }
+
+  const rowElement = root.querySelector(`[data-date="${changedDateKey}"]`);
+  const rowView = view.rows.find((row) => row.key === changedDateKey);
+
+  if (rowElement && rowView) {
+    updateRowInPlace(rowElement, rowView, changedField);
+  }
+}
+
+function persistAndRender(message = '', { fullRender = false, changedDateKey = null, changedField = null } = {}) {
   const saveResult = saveEntries(entries);
   canPersist = saveResult.ok;
-  render();
+
+  if (fullRender) {
+    render();
+  } else {
+    syncWeekView(buildWeekView(selectedDate, entries), { changedDateKey, changedField });
+  }
+
   setStatus(saveResult.ok ? message : saveResult.error);
 }
 
-function updateEntry(dateKey, field, value) {
+function updateEntry(dateKey, field, value, syncOptions = {}) {
   entries = {
     ...entries,
     [dateKey]: {
@@ -412,7 +469,7 @@ function updateEntry(dateKey, field, value) {
       [field]: value,
     },
   };
-  persistAndRender();
+  persistAndRender('', { changedDateKey: dateKey, changedField: syncOptions.changedField ?? null });
 }
 
 function currentTimeValue() {
@@ -426,7 +483,7 @@ function clearCurrentWeek() {
     delete nextEntries[day.key];
   }
   entries = nextEntries;
-  persistAndRender('已清空本周。');
+  persistAndRender('已清空本周。', { fullRender: true });
 }
 
 function bindEvents() {
@@ -452,7 +509,9 @@ function bindEvents() {
         return;
       }
 
-      updateEntry(row.dataset.date, punchButton.dataset.punch, currentTimeValue());
+      updateEntry(row.dataset.date, punchButton.dataset.punch, currentTimeValue(), {
+        changedField: punchButton.dataset.punch,
+      });
       return;
     }
 
@@ -484,13 +543,7 @@ function bindEvents() {
 
 function render() {
   const view = buildWeekView(selectedDate, entries);
-
-  setText('[data-week-range]', view.rangeText);
-  setText('[data-week-total]', view.totalText);
-  setText('[data-week-target]', view.targetText);
-  setText('[data-week-progress]', view.progressText);
-  setText('[data-week-delta-label]', view.remainingLabel);
-  setText('[data-week-delta]', view.remainingText);
+  syncWeekView(view);
 
   const list = document.querySelector('[data-entry-list]');
   if (!list) {

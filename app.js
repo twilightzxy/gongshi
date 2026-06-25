@@ -3,8 +3,9 @@ const LUNCH_START = 12 * 60;
 const LUNCH_END = 13 * 60 + 30;
 const DINNER_START = 17 * 60 + 30;
 const DINNER_END = 18 * 60 + 30;
-const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const WEEK_TARGET_MINUTES = 40 * 60;
 const WEEKDAY_LABELS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const DATE_KEY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 export function timeToMinutes(time) {
   if (typeof time !== 'string' || !/^\d{2}:\d{2}$/.test(time)) {
@@ -175,10 +176,7 @@ export function parseBackupPayload(payload) {
       return { ok: false, error: 'Backup contains an invalid entry.' };
     }
 
-    const normalized = {
-      arrival: typeof entry.arrival === 'string' ? entry.arrival : '',
-      departure: typeof entry.departure === 'string' ? entry.departure : '',
-    };
+    const normalized = normalizeEntry(entry);
 
     if (
       (normalized.arrival && timeToMinutes(normalized.arrival) === null) ||
@@ -198,4 +196,173 @@ export function mergeEntries(currentEntries, importedEntries) {
     ...currentEntries,
     ...importedEntries,
   };
+}
+
+function getResultLabel(status) {
+  if (status === 'incomplete') {
+    return '未完成';
+  }
+
+  if (status === 'invalid') {
+    return '时间无效';
+  }
+
+  return '有效工时';
+}
+
+function normalizeWeekEntry(entry) {
+  return normalizeEntry(entry);
+}
+
+export function buildWeekView(selectedDate, weekEntries = {}) {
+  const weekDays = getWeekDays(selectedDate);
+  let totalMinutes = 0;
+
+  const rows = weekDays.map((day) => {
+    const entry = normalizeWeekEntry(weekEntries[day.key]);
+    const result = calculateWorkedMinutes(entry.arrival, entry.departure);
+    totalMinutes += result.minutes;
+
+    return {
+      ...day,
+      arrival: entry.arrival,
+      departure: entry.departure,
+      result,
+      statusLabel: getResultLabel(result.status),
+      resultText: formatMinutes(result.minutes),
+    };
+  });
+
+  const remainingMinutes = WEEK_TARGET_MINUTES - totalMinutes;
+
+  return {
+    weekDays,
+    rows,
+    rangeText: `${weekDays[0].key} 至 ${weekDays[4].key}`,
+    totalMinutes,
+    totalText: formatMinutes(totalMinutes),
+    targetMinutes: WEEK_TARGET_MINUTES,
+    targetText: formatMinutes(WEEK_TARGET_MINUTES),
+    progressText: `${formatMinutes(totalMinutes)} / ${formatMinutes(WEEK_TARGET_MINUTES)}`,
+    remainingMinutes,
+    remainingLabel: remainingMinutes >= 0 ? '还差' : '已超',
+    remainingText: formatMinutes(Math.abs(remainingMinutes)),
+  };
+}
+
+let selectedDate = new Date();
+let entries = {};
+
+function getEntry(key) {
+  return entries[key] || { arrival: '', departure: '' };
+}
+
+function createLabelField(id, labelText, value, fieldName) {
+  const field = document.createElement('label');
+  field.className = 'field';
+  field.setAttribute('for', id);
+
+  const span = document.createElement('span');
+  span.textContent = labelText;
+
+  const input = document.createElement('input');
+  input.id = id;
+  input.type = 'time';
+  input.value = value;
+  input.dataset.field = fieldName;
+
+  field.append(span, input);
+  return field;
+}
+
+function createEntryRow(row) {
+  const article = document.createElement('article');
+  article.className = `entry${row.result.status === 'invalid' ? ' entry-invalid' : ''}`;
+  article.dataset.date = row.key;
+
+  const head = document.createElement('header');
+  head.className = 'entry-head';
+
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'entry-title-wrap';
+
+  const weekday = document.createElement('p');
+  weekday.className = 'entry-weekday';
+  weekday.textContent = row.weekday;
+
+  const date = document.createElement('p');
+  date.className = 'entry-date';
+  date.textContent = row.key;
+
+  titleWrap.append(weekday, date);
+
+  const statusWrap = document.createElement('div');
+  statusWrap.className = 'entry-status';
+
+  const statusLabel = document.createElement('span');
+  statusLabel.textContent = row.statusLabel;
+
+  const statusValue = document.createElement('strong');
+  statusValue.textContent = row.resultText;
+
+  statusWrap.append(statusLabel, statusValue);
+  head.append(titleWrap, statusWrap);
+
+  const fields = document.createElement('div');
+  fields.className = 'entry-fields';
+  fields.append(
+    createLabelField(`arrival-${row.key}`, '到达', row.arrival, 'arrival'),
+    createLabelField(`departure-${row.key}`, '离开', row.departure, 'departure'),
+  );
+
+  const actions = document.createElement('div');
+  actions.className = 'entry-actions';
+
+  const nowArrival = document.createElement('button');
+  nowArrival.type = 'button';
+  nowArrival.dataset.punch = 'arrival';
+  nowArrival.textContent = '现在到达';
+
+  const nowDeparture = document.createElement('button');
+  nowDeparture.type = 'button';
+  nowDeparture.dataset.punch = 'departure';
+  nowDeparture.textContent = '现在离开';
+
+  actions.append(nowArrival, nowDeparture);
+
+  article.append(head, fields, actions);
+  return article;
+}
+
+function setText(selector, text) {
+  const element = document.querySelector(selector);
+  if (element) {
+    element.textContent = text;
+  }
+}
+
+function render() {
+  const view = buildWeekView(selectedDate, entries);
+
+  setText('[data-week-range]', view.rangeText);
+  setText('[data-week-total]', view.totalText);
+  setText('[data-week-target]', view.targetText);
+  setText('[data-week-progress]', view.progressText);
+  setText('[data-week-delta-label]', view.remainingLabel);
+  setText('[data-week-delta]', view.remainingText);
+
+  const list = document.querySelector('[data-entry-list]');
+  if (!list) {
+    return;
+  }
+
+  list.replaceChildren(...view.rows.map(createEntryRow));
+}
+
+function initApp() {
+  render();
+}
+
+if (typeof document !== 'undefined') {
+  initApp();
 }

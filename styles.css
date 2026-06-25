@@ -1,0 +1,206 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  background: #f6f8fc;
+  color: #172033;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #f6f8fc;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+.import-button {
+  border: 1px solid #cdd7e6;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #172033;
+  padding: 0.75rem 0.8rem;
+}
+
+button {
+  cursor: pointer;
+}
+
+.app {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: 1rem;
+}
+
+.app-header {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.brand h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.week-controls,
+.tools {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.week-range,
+.status {
+  margin: 0;
+  min-height: 1.4rem;
+  color: #54637d;
+}
+
+.summary {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.5rem;
+  margin: 1rem 0;
+}
+
+.summary-card,
+.entry {
+  border: 1px solid #d9e2ef;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 0.9rem;
+}
+
+.summary-card span,
+.entry-weekday,
+.entry-date,
+.entry-status span {
+  display: block;
+  color: #607089;
+  font-size: 0.9rem;
+}
+
+.summary-card strong,
+.entry-status strong {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 1.15rem;
+}
+
+.entries {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.entry {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.entry-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.entry-title-wrap {
+  min-width: 0;
+}
+
+.entry-weekday {
+  margin: 0;
+  font-weight: 700;
+  color: #172033;
+}
+
+.entry-date {
+  margin: 0.15rem 0 0;
+}
+
+.entry-status {
+  text-align: right;
+}
+
+.entry-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.field {
+  display: grid;
+  gap: 0.35rem;
+  color: #54637d;
+  font-size: 0.9rem;
+}
+
+.field input {
+  width: 100%;
+  border: 1px solid #cdd7e6;
+  border-radius: 8px;
+  padding: 0.65rem;
+  color: #172033;
+  background: #ffffff;
+}
+
+.entry-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.entry-invalid {
+  border-color: #e1a0a0;
+}
+
+.entry-invalid .entry-status strong {
+  color: #a53b3b;
+}
+
+.tools {
+  margin: 1rem 0 0.75rem;
+}
+
+.import-button {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.import-button input {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .summary {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .entry {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .entry-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .entry-actions {
+    grid-template-columns: 1fr;
+    min-width: 9rem;
+  }
+}

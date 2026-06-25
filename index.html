@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>工时计算器</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <main class="app">
+      <header class="app-header">
+        <div class="brand">
+          <h1>工时计算器</h1>
+        </div>
+
+        <div class="week-controls" aria-label="周切换">
+          <button type="button" data-action="previous-week">上一周</button>
+          <button type="button" data-action="current-week">本周</button>
+          <button type="button" data-action="next-week">下一周</button>
+        </div>
+
+        <p class="week-range" data-week-range></p>
+      </header>
+
+      <section class="summary" aria-label="本周汇总">
+        <article class="summary-card">
+          <span>本周有效工时</span>
+          <strong data-week-total>0:00</strong>
+        </article>
+        <article class="summary-card">
+          <span>目标</span>
+          <strong data-week-target>40:00</strong>
+        </article>
+        <article class="summary-card">
+          <span>进度</span>
+          <strong data-week-progress>0:00 / 40:00</strong>
+        </article>
+        <article class="summary-card">
+          <span data-week-delta-label>还差</span>
+          <strong data-week-delta>40:00</strong>
+        </article>
+      </section>
+
+      <section class="entries" data-entry-list aria-label="工作日打卡"></section>
+
+      <section class="tools" aria-label="工具">
+        <button type="button" data-action="clear-week">清空本周</button>
+        <button type="button" data-action="export-backup">导出备份</button>
+        <label class="import-button">
+          导入备份
+          <input type="file" accept="application/json,.json" data-import-file>
+        </label>
+      </section>
+
+      <p class="status" data-status role="status" aria-live="polite"></p>
+    </main>
+
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

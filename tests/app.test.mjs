@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   calculateWorkedMinutes,
   createBackupPayload,
+  buildWeekView,
   formatMinutes,
   getWeekDays,
   mergeEntries,
@@ -205,4 +206,22 @@ test('mergeEntries overwrites same date and preserves other dates', () => {
       '2026-06-23': { arrival: '08:00', departure: '' },
     },
   );
+});
+
+test('buildWeekView prepares the rendered week summary and row labels', () => {
+  const view = buildWeekView(new Date(2026, 5, 25), {
+    '2026-06-22': { arrival: '08:00', departure: '18:30' },
+    '2026-06-23': { arrival: '08:00', departure: '' },
+  });
+
+  assert.equal(view.rangeText, '2026-06-22 至 2026-06-26');
+  assert.equal(view.totalText, '8:00');
+  assert.equal(view.targetText, '40:00');
+  assert.equal(view.progressText, '8:00 / 40:00');
+  assert.equal(view.remainingLabel, '还差');
+  assert.equal(view.remainingText, '32:00');
+  assert.equal(view.rows[0].statusLabel, '有效工时');
+  assert.equal(view.rows[1].statusLabel, '未完成');
+  assert.equal(view.rows[1].arrival, '08:00');
+  assert.equal(view.rows[1].departure, '');
 });
